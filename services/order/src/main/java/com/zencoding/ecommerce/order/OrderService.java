@@ -3,12 +3,17 @@ package com.zencoding.ecommerce.order;
 import com.zencoding.ecommerce.customer.CustomerClient;
 import com.zencoding.ecommerce.customer.CustomerResponse;
 import com.zencoding.ecommerce.exception.BusinessException;
+import com.zencoding.ecommerce.kafka.OrderConfirmation;
+import com.zencoding.ecommerce.kafka.OrderProducer;
 import com.zencoding.ecommerce.orderline.OrderLineRequest;
 import com.zencoding.ecommerce.orderline.OrderLineService;
 import com.zencoding.ecommerce.product.PurchaseRequest;
 import com.zencoding.ecommerce.product.ProductClient;
+import com.zencoding.ecommerce.product.PurchaseResponse;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
+
+import java.util.List;
 
 @Service
 @RequiredArgsConstructor
@@ -19,12 +24,13 @@ public class OrderService {
     private final OrderRepository orderRepository;
     private final OrderMapper orderMapper;
     private final OrderLineService orderLineService;
+    private final OrderProducer orderProducer;
 
     public Integer create(OrderRequest request) {
         CustomerResponse customer = this.customerClient.findById(request.getCustomerId())
                 .orElseThrow(() -> new BusinessException("Cannot create Order. The customer is not exist."));
 
-        this.productClient.purchaseProduct(request.getProducts());
+        List<PurchaseResponse> purchasedProducts = this.productClient.purchaseProduct(request.getProducts());
 
         Order order = this.orderRepository.save(orderMapper.toEntity(request));
 
@@ -40,8 +46,17 @@ public class OrderService {
 
         /* TODO payment process */
 
-        /* TODO send order confirmation (notification) */
+        /* Send order confirmation */
+        OrderConfirmation orderConfirmation = OrderConfirmation.builder()
+                .orderReference(request.getReference())
+                .totalAmount(request.getTotalAmount())
+                .paymentMethod(request.getPaymentMethod())
+                .customer(customer)
+                .products(purchasedProducts)
+                .build();
 
-        return null;
+        orderProducer.sendOrderConfirmation(orderConfirmation);
+
+        return order.getId();
     }
 }
