@@ -10,10 +10,13 @@ import com.zencoding.ecommerce.orderline.OrderLineService;
 import com.zencoding.ecommerce.product.PurchaseRequest;
 import com.zencoding.ecommerce.product.ProductClient;
 import com.zencoding.ecommerce.product.PurchaseResponse;
+import jakarta.persistence.EntityNotFoundException;
 import lombok.RequiredArgsConstructor;
+import org.jspecify.annotations.Nullable;
 import org.springframework.stereotype.Service;
 
 import java.util.List;
+import java.util.stream.Collectors;
 
 @Service
 @RequiredArgsConstructor
@@ -58,5 +61,18 @@ public class OrderService {
         orderProducer.sendOrderConfirmation(orderConfirmation);
 
         return order.getId();
+    }
+
+    public List<OrderResponse> findAll() {
+        return orderRepository.findAll()
+                .stream()
+                .map(orderMapper::toResponse)
+                .collect(Collectors.toList());
+    }
+
+    public OrderResponse findById(Integer id) {
+        return orderRepository.findById(id)
+                .map(orderMapper::toResponse)
+                .orElseThrow(() -> new EntityNotFoundException("Order not found"));
     }
 }
