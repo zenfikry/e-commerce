@@ -14,4 +14,11 @@ public class OrderLineMapper {
                 .quantity(request.getQuantity())
                 .build();
     }
+
+    public OrderLineResponse toResponse(OrderLine orderLine) {
+        return OrderLineResponse.builder()
+                .id(orderLine.getId())
+                .quantity(orderLine.getQuantity())
+                .build();
+    }
 }
